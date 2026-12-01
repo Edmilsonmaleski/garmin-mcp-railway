@@ -32,6 +32,6 @@ for mod in [activity_management, health_wellness, user_profile, devices,
             courses, activity_analysis, dashboard]:
     application = mod.register_tools(application)
 application = workout_templates.register_resources(application)
-print(f"Iniciando SSE em 0.0.0.0:{port}", file=sys.stderr)
-application.run(transport='sse')
+print(f"Iniciando HTTP em 0.0.0.0:{port}", file=sys.stderr)
+application.run(transport='streamable-http')
 PYEOF
