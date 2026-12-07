@@ -267,6 +267,18 @@
     </div>
   </div>
 
+  <div class="card" id="meias">
+    <h2>Comparativo das meias maratonas (km a km)</h2>
+    <div class="chart-wrap"><canvas id="halvesChart"></canvas></div>
+    <div class="table-scroll" style="margin-top:14px;">
+      <table>
+        <thead><tr><th>Prova</th><th>Tempo</th><th>Pace</th><th>km 1-5</th><th>km 6-10</th><th>km 11-15</th><th>km 16-21</th><th>2ª vs 1ª metade</th></tr></thead>
+        <tbody id="halvesBody"></tbody>
+      </table>
+    </div>
+    <div class="corr-note">Pace por km a partir dos splits do Garmin (km 1 a 21). Os melhores resultados vieram de saídas contidas e ritmo estável (Matinhos, Floripa 29/11); os piores, de saídas rápidas demais (João Pessoa, Floripa 29/08). 2ª vs 1ª metade: negativo = negative split.</div>
+  </div>
+
   <div class="card" id="mensal">
     <h2>Visão geral — últimos 13 meses</h2>
     <div class="chart-wrap"><canvas id="monthlyChart"></canvas></div>
@@ -865,6 +877,7 @@ function renderRecordsTable(latest) {
 
 // Provas cujo nome no Garmin não segue o padrão "Local - Prova": data -> [local, descrição]
 const RACE_EXTRA = {
+  '2026-11-29': ['Florianópolis', 'meia maratona'],
   '2025-05-24': ['Blumenau', '10km'],
   '2025-08-09': ['Joinville', '10km'],
   '2026-02-22': ['Lages', 'meia maratona'],
@@ -876,6 +889,7 @@ const RACE_EXTRA = {
 };
 // Tempo no percurso oficial (interpolado a partir das parciais do Garmin): data -> [distância oficial em m, tempo em s]
 const RACE_OFFICIAL = {
+  '2026-11-29': [21097.5, 5785],
   '2025-05-24': [10000, 3011],
   '2025-08-09': [10000, 2872],
   '2025-10-26': [21097.5, 6180],
@@ -940,6 +954,36 @@ function renderRaceChart() {
       } }
   });
 }
+
+const HALVES = [
+  ['Pomerode 26/10/25', 6180, '#9ca3af', [324,302,308,300,302,302,296,297,293,293,288,291,290,284,285,291,287,281,284,278,278]],
+  ['Lages 22/02/26', 5855, '#a78bfa', [272,288,288,283,279,280,276,273,280,280,278,277,279,285,275,283,272,272,270,271,277]],
+  ['Camboriú 26/04/26', 5616, '#34d399', [261,262,266,266,264,276,266,258,258,269,267,267,262,268,269,309,255,257,261,263,264]],
+  ['João Pessoa 31/05/26', 5938, '#ef4444', [255,260,257,260,263,265,263,265,263,262,264,274,292,290,303,305,310,315,314,313,314]],
+  ['Porto Alegre 12/07/26', 5610, '#fbbf24', [297,268,256,267,261,266,258,259,258,250,263,269,265,268,271,266,262,266,272,270,273]],
+  ['Matinhos 26/07/26', 5503, '#f97316', [274,264,267,264,259,260,266,262,262,259,259,258,259,257,261,257,255,261,259,259,258]],
+  ['Floripa 29/08/26', 6046, '#60a5fa', [247,258,262,274,267,284,278,289,299,298,299,309,290,308,303,268,301,302,297,298,286]],
+  ['Floripa 29/11/26', 5785, '#22d3ee', [285,278,291,278,278,285,249,274,275,273,273,272,274,275,284,261,267,281,270,269,270]],
+];
+function renderHalves() {
+  const fp = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const avg = (p, a, b) => p.slice(a, b).reduce((x, y) => x + y, 0) / (b - a);
+  document.getElementById('halvesBody').innerHTML = HALVES.map(([n, t, c, p]) => {
+    const h1 = p.slice(0, 10).reduce((x, y) => x + y, 0) + 0.5 * p[10], d = (t - h1) - h1;
+    const best = t === Math.min(...HALVES.map(h => h[1]));
+    return `<tr><td>${n}${best ? ' 🏅' : ''}</td><td>${Math.floor(t/3600)}:${String(Math.floor(t%3600/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}</td><td>${fp(t/21.0975)}</td><td>${fp(avg(p,0,5))}</td><td>${fp(avg(p,5,10))}</td><td>${fp(avg(p,10,15))}</td><td>${fp(avg(p,15,21))}</td><td style="color:${d<0?'#16a34a':'#dc2626'}">${d>0?'+':''}${Math.round(d)} s</td></tr>`;
+  }).join('');
+  destroyChart('halves');
+  const ct = chartTheme();
+  charts.halves = new Chart(document.getElementById('halvesChart'), {
+    type: 'line',
+    data: { labels: Array.from({length: 21}, (_, i) => i + 1), datasets: HALVES.map(([n, t, c, p]) => ({ label: n, data: p, borderColor: c, backgroundColor: c, tension: .3, pointRadius: 2, borderWidth: n.startsWith('Matinhos') || n.startsWith('Floripa 29/11') ? 3 : 1.5 })) },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: ct.text } }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fp(ctx.raw)} /km` } } },
+      scales: { y: { reverse: true, min: 240, max: 330, title: { display: true, text: 'pace (min/km)', color: ct.text }, ticks: { color: ct.text, callback: v => fp(v) }, grid: { color: ct.grid } },
+        x: { title: { display: true, text: 'km', color: ct.text }, ticks: { color: ct.text }, grid: { color: ct.grid } } } }
+  });
+}
 function renderRaces() {
   RACE_ROWS = [];
   const RACE_RE = /^([^-–]+?)\s*[-–]\s*(\d+\s*km\s+)?prova\b(.*)$/i;
@@ -972,6 +1016,7 @@ function renderRaces() {
     return `<tr class="race-${cat}"><td>${d}/${mo}/${y}</td><td>${label}${firstTag}</td><td>${off ? fmtRaceDist(off[0]) : km.toFixed(2) + ' km'}</td><td>${fmtRaceTime(dur)}</td><td>${pace}</td><td>${hr}</td></tr>`;
   }).join('');
   renderRaceChart();
+  renderHalves();
 }
 
 function renderPredictions() {
